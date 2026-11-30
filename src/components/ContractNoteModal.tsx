@@ -19,6 +19,8 @@ interface ContractNoteModalProps {
   isOpen: boolean;
   onClose: () => void;
   holdings: Holding[];
+  existingTrades?: Trade[];
+  existingReceipts?: ReceiptDocument[];
   onCommitParsedTrades: (
     trades: Trade[],
     autoUpdateHoldings: boolean,
@@ -31,6 +33,8 @@ export const ContractNoteModal: React.FC<ContractNoteModalProps> = ({
   isOpen,
   onClose,
   holdings,
+  existingTrades = [],
+  existingReceipts = [],
   onCommitParsedTrades,
 }) => {
   const [activeInputTab, setActiveInputTab] = useState<'upload' | 'paste'>('upload');
@@ -52,6 +56,33 @@ export const ContractNoteModal: React.FC<ContractNoteModalProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
+  const normalizeCseSymbol = (rawSymbol: string, companyName?: string): string => {
+    const sym = (rawSymbol || '').trim().toUpperCase();
+    const comp = (companyName || '').trim().toUpperCase();
+
+    // Known CSE name-to-ticker edge cases
+    if (sym === 'CEYLON' || comp.includes('OVERSEAS REALTY')) {
+      return 'OSEA.N0000';
+    }
+
+    // If already has .N0000 / .X0000 format
+    if (/\.[NX]\d{4}$/.test(sym)) return sym;
+
+    // Match against existing Portfolio holdings by symbol prefix or company name
+    const byPrefix = holdings.find((h) => h.symbol.toUpperCase().split('.')[0] === sym);
+    if (byPrefix) return byPrefix.symbol.toUpperCase();
+
+    if (comp.length >= 6) {
+      const byCompany = holdings.find(
+        (h) =>
+          h.companyName.toUpperCase().includes(comp) ||
+          comp.includes(h.companyName.toUpperCase().slice(0, 12))
+      );
+      if (byCompany) return byCompany.symbol.toUpperCase();
+    }
+
+    return sym.includes('.') ? sym : `${sym}.N0000`;
+  };
 
   const handleProcessFile = async (file: File) => {
     setIsProcessing(true);
@@ -135,7 +166,7 @@ export const ContractNoteModal: React.FC<ContractNoteModalProps> = ({
         id: `trade_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
         date: parsedData.tradeDate || new Date().toISOString().split('T')[0],
         type: isBuy ? 'BUY' : 'SELL',
-        symbol: t.symbol,
+        symbol: normalizeCseSymbol(t.symbol, t.companyName),
         companyName: t.companyName || t.symbol,
         quantity: t.quantity,
         price: t.grossPrice,
