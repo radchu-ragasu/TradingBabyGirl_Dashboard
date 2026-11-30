@@ -829,93 +829,112 @@ function recordPriceAndComputeTechnicals(
               </div>
             ) : (
               <div className="divide-y divide-slate-100">
-                {state.receipts.map((doc) => (
-                  <div
-                    key={doc.id}
-                    className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
-                  >
-                    <div className="flex items-start space-x-3.5">
-                      <div className="p-2.5 bg-sky-50 text-sky-700 rounded-xl border border-sky-200 shrink-0">
-                        <FileText className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold text-slate-900">
-                            {doc.fileName}
-                          </span>
-                          <span
-                            className={`text-3xs px-2 py-0.5 rounded font-semibold ${
-                              doc.noteType === 'SELL'
-                                ? 'bg-amber-100 text-amber-800'
-                                : doc.noteType === 'BUY'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-slate-100 text-slate-700'
-                            }`}
-                          >
-                            {doc.noteType || 'DOCUMENT'}
-                          </span>
-                          {doc.contractNoteNumber && (
-                            <span className="text-2xs font-mono text-slate-500">
-                              #{doc.contractNoteNumber}
+                {state.receipts.map((doc) => {
+                  const linkedTrades = state.trades.filter(
+                    (t) =>
+                      t.receiptId === doc.id ||
+                      (doc.contractNoteNumber && t.contractNoteNumber === doc.contractNoteNumber) ||
+                      (!doc.symbols?.length && doc.noteType !== 'BANK_SLIP' && t.date === doc.tradeDate)
+                  );
+
+                  const displayAmount =
+                    doc.netAmount && doc.netAmount > 0
+                      ? doc.netAmount
+                      : linkedTrades.reduce((sum, t) => sum + (t.netConsideration || 0), 0);
+
+                  const displaySymbols =
+                    doc.symbols && doc.symbols.length > 0
+                      ? doc.symbols
+                      : Array.from(new Set(linkedTrades.map((t) => t.symbol)));
+
+                  return (
+                    <div
+                      key={doc.id}
+                      className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
+                    >
+                      <div className="flex items-start space-x-3.5">
+                        <div className="p-2.5 bg-sky-50 text-sky-700 rounded-xl border border-sky-200 shrink-0">
+                          <FileText className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-bold text-slate-900">
+                              {doc.fileName}
                             </span>
-                          )}
-                        </div>
+                            <span
+                              className={`text-3xs px-2 py-0.5 rounded font-semibold ${
+                                doc.noteType === 'SELL'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : doc.noteType === 'BUY'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-slate-100 text-slate-700'
+                              }`}
+                            >
+                              {doc.noteType || 'DOCUMENT'}
+                            </span>
+                            {doc.contractNoteNumber && (
+                              <span className="text-2xs font-mono text-slate-500">
+                                #{doc.contractNoteNumber}
+                              </span>
+                            )}
+                          </div>
 
-                        <div className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                          <span>{doc.brokerName || 'Asia Securities'}</span>
-                          <span>•</span>
-                          <span>Trade Date: {doc.tradeDate || doc.uploadDate}</span>
-                          {doc.symbols && doc.symbols.length > 0 && (
-                            <>
-                              <span>•</span>
-                              <span className="font-semibold text-slate-700">
-                                {doc.symbols.join(', ')}
-                              </span>
-                            </>
-                          )}
-                          {typeof doc.netAmount === 'number' && (
-                            <>
-                              <span>•</span>
-                              <span className="font-semibold text-slate-900 tabular-nums">
-                                LKR {doc.netAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                              </span>
-                            </>
-                          )}
+                          <div className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <span>{doc.brokerName || 'Asia Securities'}</span>
+                            <span>•</span>
+                            <span>Trade Date: {doc.tradeDate || doc.uploadDate}</span>
+                            {displaySymbols.length > 0 && (
+                              <>
+                                <span>•</span>
+                                <span className="font-semibold text-slate-700">
+                                  {displaySymbols.join(', ')}
+                                </span>
+                              </>
+                            )}
+                            {displayAmount > 0 && (
+                              <>
+                                <span>•</span>
+                                <span className="font-semibold text-slate-900 tabular-nums">
+                                  LKR {displayAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                </span>
+                              </>
+                            )}
+                          </div>
                         </div>
                       </div>
+
+                      <div className="flex items-center space-x-2 self-end sm:self-center shrink-0">
+                        <button
+                          onClick={() => setActiveViewerDoc(doc)}
+                          className="inline-flex items-center space-x-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors shadow-2xs"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-teal-700" />
+                          <span>View PDF</span>
+                        </button>
+
+                        <button
+                          onClick={() => handleDownloadViewerReceipt(doc)}
+                          className="inline-flex items-center space-x-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors shadow-2xs"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Download</span>
+                        </button>
+
+                        <button
+                          onClick={() => {
+                            if (window.confirm(`Delete "${doc.fileName}" from Receipt Vault?`)) {
+                              handleDeleteReceipt(doc.id);
+                            }
+                          }}
+                          className="inline-flex items-center space-x-1 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          <span>Delete</span>
+                        </button>
+                      </div>
                     </div>
-
-                    <div className="flex items-center space-x-2 self-end sm:self-center shrink-0">
-                      <button
-                        onClick={() => setActiveViewerDoc(doc)}
-                        className="inline-flex items-center space-x-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors shadow-2xs"
-                      >
-                        <FileText className="w-3.5 h-3.5 text-teal-700" />
-                        <span>View PDF</span>
-                      </button>
-
-                      <button
-                        onClick={() => handleDownloadViewerReceipt(doc)}
-                        className="inline-flex items-center space-x-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors shadow-2xs"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>Download</span>
-                      </button>
-
-                      <button
-                        onClick={() => {
-                          if (window.confirm(`Delete "${doc.fileName}" from Receipt Vault?`)) {
-                            handleDeleteReceipt(doc.id);
-                          }
-                        }}
-                        className="inline-flex items-center space-x-1 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                        <span>Delete</span>
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
