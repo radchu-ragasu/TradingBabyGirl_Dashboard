@@ -475,7 +475,7 @@ function recordPriceAndComputeTechnicals(
     autoUpdateHoldings: boolean,
     autoRecordAmmaLedger: boolean,
     receiptDoc?: ReceiptDocument
-  ) => {
+    ) => {
     setState((prev) => {
       let currentHoldings = [...prev.holdings];
       let newLedgerEntries: LedgerEntry[] = [];
@@ -548,6 +548,62 @@ function recordPriceAndComputeTechnicals(
         holdings: currentHoldings,
         trades: [...tradesToCommit, ...prev.trades],
         ledger: [...prev.ledger, ...newLedgerEntries],
+        receipts: updatedReceipts,
+      };
+    });
+  };
+
+
+  const handleDeleteTrade = (tradeId: string) => {
+    setState((prev) => {
+      const targetTrade = prev.trades.find((t) => t.id === tradeId);
+      if (!targetTrade) return prev;
+
+      // 1. Reverse the holding quantity adjustment if matching symbol exists
+      let updatedHoldings = [...prev.holdings];
+      const idx = updatedHoldings.findIndex(
+        (h) => h.symbol.toUpperCase() === targetTrade.symbol.toUpperCase()
+      );
+
+      if (idx !== -1) {
+        const existing = updatedHoldings[idx];
+        if (targetTrade.type === 'BUY') {
+          const newQty = existing.quantity - targetTrade.quantity;
+          if (newQty <= 0) {
+            updatedHoldings.splice(idx, 1);
+          } else {
+            const remainingCost =
+              existing.quantity * existing.avgCostPrice - targetTrade.netConsideration;
+            updatedHoldings[idx] = {
+              ...existing,
+              quantity: newQty,
+              avgCostPrice: remainingCost > 0 ? remainingCost / newQty : existing.avgCostPrice,
+            };
+          }
+        } else if (targetTrade.type === 'SELL') {
+          updatedHoldings[idx] = {
+            ...existing,
+            quantity: existing.quantity + targetTrade.quantity,
+          };
+        }
+      }
+
+      // 2. Remove the trade
+      const remainingTrades = prev.trades.filter((t) => t.id !== tradeId);
+
+      // 3. Remove linked receipt only if no other trades reference it
+      let updatedReceipts = prev.receipts || [];
+      if (targetTrade.receiptId) {
+        const stillUsed = remainingTrades.some((t) => t.receiptId === targetTrade.receiptId);
+        if (!stillUsed) {
+          updatedReceipts = updatedReceipts.filter((r) => r.id !== targetTrade.receiptId);
+        }
+      }
+
+      return {
+        ...prev,
+        holdings: updatedHoldings,
+        trades: remainingTrades,
         receipts: updatedReceipts,
       };
     });
@@ -750,6 +806,7 @@ function recordPriceAndComputeTechnicals(
             currency={state.settings.currency}
             receipts={state.receipts || []}
             onViewReceipt={(r) => setActiveViewerDoc(r)}
+            onDeleteTrade={handleDeleteTrade}
           />
         )}
 
@@ -775,6 +832,8 @@ function recordPriceAndComputeTechnicals(
         isOpen={isContractNoteModalOpen}
         onClose={() => setIsContractNoteModalOpen(false)}
         holdings={state.holdings}
+        existingTrades={state.trades}
+        existingReceipts={state.receipts || []}
         onCommitParsedTrades={handleCommitParsedTrades}
       />
 
@@ -869,6 +928,8 @@ function recordPriceAndComputeTechnicals(
     </div>
   );
 }
+
+
 
 
 //Happy ending Vro
