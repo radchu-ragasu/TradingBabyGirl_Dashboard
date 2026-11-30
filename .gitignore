@@ -13,3 +13,5 @@ coverage/
 *.xls
 *.csv
 *.pdf
+data/portfolio-db.json
+public/assets/aistudio/ceylon-portfolio-_-cse-_-atrad-trading-journal_2a5d53b0.zip
