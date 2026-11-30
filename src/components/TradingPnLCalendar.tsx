@@ -10,12 +10,14 @@ import {
   X,
   Eye,
   LayoutGrid,
+  Trash2,
 } from 'lucide-react';
 
 interface TradingPnLCalendarProps {
   trades: Trade[];
   currency: string;
   receipts?: ReceiptDocument[];
+  onDeleteTrade?: (tradeId: string) => void;
   onViewReceipt?: (receipt: ReceiptDocument) => void;
 }
 
@@ -43,6 +45,7 @@ export const TradingPnLCalendar: React.FC<TradingPnLCalendarProps> = ({
   currency,
   receipts = [],
   onViewReceipt,
+  onDeleteTrade,
 }) => {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<'MONTHLY' | 'YEARLY'>('MONTHLY');
@@ -659,6 +662,50 @@ export const TradingPnLCalendar: React.FC<TradingPnLCalendarProps> = ({
                           <Eye className="w-3.5 h-3.5 text-teal-700" />
                           <span>View Saved Contract Note PDF</span>
                         </button>
+                        {/* Action Buttons: View Receipt & Delete Trade */}
+                    <div className="pt-1 flex items-center justify-end space-x-2">
+                      {matchedReceipt && onViewReceipt && (
+                        <button
+                          onClick={() => {
+                            setSelectedDayTrades(null);
+                            onViewReceipt(matchedReceipt);
+                          }}
+                          className="inline-flex items-center space-x-1.5 px-3 py-1 text-2xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors shadow-2xs"
+                        >
+                          <Eye className="w-3.5 h-3.5 text-teal-700" />
+                          <span>View Saved Contract Note PDF</span>
+                        </button>
+                      )}
+
+                      {onDeleteTrade && (
+                        <button
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `Delete this ${t.type} entry for ${t.symbol} (${t.quantity.toLocaleString()} shares)?`
+                              )
+                            ) {
+                              onDeleteTrade(t.id);
+                              const updatedList = selectedDayTrades.trades.filter(
+                                (item) => item.id !== t.id
+                              );
+                              if (updatedList.length === 0) {
+                                setSelectedDayTrades(null);
+                              } else {
+                                setSelectedDayTrades({
+                                  ...selectedDayTrades,
+                                  trades: updatedList,
+                                });
+                              }
+                            }
+                          }}
+                          className="inline-flex items-center space-x-1 px-3 py-1 text-2xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Delete Entry</span>
+                        </button>
+                      )}
+                    </div>
                       </div>
                     )}
                   </div>
